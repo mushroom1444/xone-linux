@@ -3,6 +3,7 @@
  * Copyright (C) 2021 Severin von Wnuck-Lipinski <severinvonw@outlook.de>
  */
 
+#include <linux/moduleparam.h>
 #include <linux/slab.h>
 #include <linux/bitfield.h>
 #include <linux/delay.h>
@@ -553,6 +554,10 @@ xone_mt76_channels[XONE_MT_NUM_CHANNELS] = {
 	{ 0xa5, XONE_MT_CH_5G_HIGH, MT_PHY_BW_80, MT_CH_5G_UNII_3, false, 0 },
 };
 
+static unsigned int preferred_channel;
+module_param_named(channel, preferred_channel, uint, 0444);
+MODULE_PARM_DESC(channel, "Initial channel (0=auto, 1,6,11,36,40,44,48,149,153,157,161,165)");
+
 static int xone_mt76_set_channel_candidates(struct xone_mt76 *mt)
 {
 	struct sk_buff *skb;
@@ -655,6 +660,19 @@ static int xone_mt76_evaluate_channels(struct xone_mt76 *mt)
 	if (mt->channel == NULL)
 		mt->channel = chan;
 
+	/* Preserve calibration and firmware fallback candidates. */
+	if (preferred_channel) {
+		for (i = 0; i < XONE_MT_NUM_CHANNELS; i++) {
+			if (mt->channels[i].index == preferred_channel) {
+				mt->channel = &mt->channels[i];
+				break;
+			}
+		}
+		if (i == XONE_MT_NUM_CHANNELS)
+			dev_warn(mt->dev, "Unsupported channel %u, using auto\n",
+				 preferred_channel);
+	}
+
 	return 0;
 }
 
@@ -696,7 +714,11 @@ static int xone_mt76_init_channels(struct xone_mt76 *mt)
 	if (err)
 		return err;
 
-	return xone_mt76_set_channel_candidates(mt);
+	err = xone_mt76_set_channel_candidates(mt);
+	if (!err)
+		dev_info(mt->dev, "Initial wireless channel %u (requested %u)\n",
+			 mt->channel->index, preferred_channel);
+	return err;
 }
 
 static int xone_mt76_set_idle_time(struct xone_mt76 *mt)
