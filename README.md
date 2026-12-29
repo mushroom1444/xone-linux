@@ -1,3 +1,5 @@
+**Xbox Wireless Linux fork** — [Channel selection and GNOME desktop integration](desktop/README.md)
+
 <p align="center">
     <img src="logo.svg" alt="Logo" width="200">
 </p>

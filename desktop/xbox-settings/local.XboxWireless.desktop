@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Xbox Wireless Adapter for Linux
+Comment=Choose headset surround sound and Xbox wireless channel
+Exec=/usr/bin/python3 @HOME@/.local/share/xbox-wireless/settings.py
+Icon=audio-headset
+Categories=Settings;HardwareSettings;
+Keywords=Xbox;Wireless;Adapter;Linux;Headset;Surround;Bluetooth;Wi-Fi;xone;
+StartupNotify=true
