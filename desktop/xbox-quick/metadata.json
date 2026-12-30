@@ -1,7 +1,7 @@
 {
  "uuid":"xbox-wireless@local",
  "name":"Xbox Wireless",
- "description":"Xbox headset sound modes, adapter status, pairing and channel controls.",
+ "description":"Xbox headset sound modes and Wi-Fi menu shortcuts for adapter status, pairing and channel settings.",
  "shell-version":["51"],
- "version":1
+ "version":2
 }

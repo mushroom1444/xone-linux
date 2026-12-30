@@ -13,3 +13,9 @@ Run `bash desktop/prepare.sh /tmp/xbox-stage` from the repository with an empty 
 Review the staged .config and .local trees before copying those two trees into your home directory. Back up files with matching names. The two intermediate filter templates at the staging root are build inputs only. Disable older standalone surround services before switching. Reload the user WirePlumber service, then select the Xbox output and its configuration in GNOME Sound. Sign out and back in to discover the extension and enable xbox-wireless@local in Extensions. The companion app uses GTK 4, libadwaita, PyGObject, pactl, pw-play and GNOME Terminal. Pairing and channel changes require administrator authentication.
 
 To revert the audio integration, move ~/.config/wireplumber/wireplumber.conf.d/90-xbox.conf out of that directory and restart the user WirePlumber service. Disable the extension separately. This does not change the kernel driver.
+
+## GNOME 51 Quick Settings
+
+Open the Wi-Fi dropdown in the top-right menu. When the Xbox adapter is present, an Xbox Wireless Adapter section appears below All Networks. It shows the connected device count, headset battery when reported, and initial channel. Select the channel or settings row to open the companion app. Pairing uses the Xbox adapter and prompts in Terminal.
+
+The standalone Xbox tile remains available independently of Wi-Fi. The Wi-Fi shortcut uses a private GNOME Shell interface and may need updating on other Shell versions. Sign out and back in after installing an updated extension to load the new JavaScript.

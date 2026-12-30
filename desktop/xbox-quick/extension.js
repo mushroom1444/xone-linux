@@ -26,10 +26,11 @@ export default class XboxWireless extends Extension {
         t.menu.addMenuItem(new Popup.PopupSeparatorMenuItem());
         const settings = () => this.run(['/usr/bin/gtk4-launch', 'local.XboxWireless']);
         this.channel = t.menu.addAction('Channel settings…', settings);
-        this.pair = t.menu.addAction('Pair new device…', () => {
+        const pair = () => {
             if (this.port)
                 this.run(['/usr/bin/gnome-terminal','--','/usr/bin/bash',this.path+'/pair.sh',this.port]);
-        });
+        };
+        this.pair = t.menu.addAction('Pair new device…', pair);
         t.menu.addAction('Xbox sound and adapter settings', settings);
         this.indicator.quickSettingsItems.push(t);
         const quick = Main.panel.statusArea.quickSettings;
@@ -41,17 +42,35 @@ export default class XboxWireless extends Extension {
         this.opened = this.popup.connect('open-state-changed', (_, open) => {
             if (open) this.refresh();
         });
-        t.menu.connect('open-state-changed', (_, open) => {
+        this.watchMenu = () => {
             if (this.timer) GLib.Source.remove(this.timer);
             this.timer = 0;
-            if (open) {
+            if (t.menu.isOpen || this.wifiMenu?.isOpen) {
                 this.refresh();
                 this.timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => {
                     this.refresh();
                     return GLib.SOURCE_CONTINUE;
                 });
             }
-        });
+        };
+        t.menu.connect('open-state-changed', this.watchMenu);
+        // GNOME 51 exposes the wireless menu on a private Shell object.
+        // Leave the standalone tile operational if the network UI is absent.
+        const menu = quick._network?._wirelessToggle?.menu;
+        if (menu?.addMenuItem) {
+            const section = new Popup.PopupMenuSection();
+            section.actor.hide();
+            section.addMenuItem(new Popup.PopupSeparatorMenuItem('Xbox Wireless Adapter'));
+            this.wifiInfo = new Popup.PopupMenuItem('Checking adapter…', {reactive: false});
+            section.addMenuItem(this.wifiInfo);
+            this.wifiChannel = section.addAction('Channel settings…', settings);
+            this.wifiPair = section.addAction('Pair new device…', pair);
+            section.addAction('Xbox adapter settings…', settings);
+            menu.addMenuItem(section);
+            this.wifiSection = section;
+            this.wifiMenu = menu;
+            this.wifiOpened = menu.connect('open-state-changed', this.watchMenu);
+        }
         this.refresh();
     }
     run(argv) {
@@ -89,11 +108,27 @@ export default class XboxWireless extends Extension {
                 this.pair.label.text = s.pairing ? 'Pairing…' : 'Pair new device…';
                 this.channel.label.text = 'Initial channel   ·   '+s.channel+'…';
                 this.channel.setSensitive(Boolean(s.port));
+                if (this.wifiSection) {
+                    const band = Number(s.channel) > 14 ? '5 GHz' : '2.4 GHz';
+                    const channel = Number(s.channel) ? s.channel+' · '+band : 'Automatic';
+                    this.wifiInfo.label.text = this.info.label.text;
+                    this.wifiChannel.label.text = 'Initial channel   ·   '+channel+'…';
+                    this.wifiPair.label.text = this.pair.label.text;
+                    this.wifiPair.setSensitive(Boolean(s.port) && !s.pairing);
+                    this.wifiSection.actor.visible = Boolean(s.port);
+                }
             } catch (e) { this.info.label.text = 'Adapter status unavailable'; }
         });
     }
     disable() {
         this.popup.disconnect(this.opened);
+        if (this.wifiMenu) {
+            this.wifiMenu.disconnect(this.wifiOpened);
+            this.wifiSection.destroy();
+            this.wifiMenu = this.wifiSection = this.wifiInfo = null;
+            this.wifiChannel = this.wifiPair = null;
+        }
+        this.watchMenu = null;
         for (const id of this.handlers) this.mixer.disconnect(id);
         if (this.timer) GLib.Source.remove(this.timer);
         this.timer = 0;
