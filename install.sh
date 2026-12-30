@@ -36,7 +36,13 @@ if [ -n "$(dkms status xone)" ]; then
 fi
 
 echo "Installing xone $version..."
-cp -r . "$source"
+# DKMS builds outside the checkout. Exclude stale objects and local files.
+mkdir -p "$source"
+cp Kbuild dkms.conf LICENSE "$source/"
+for dir in auth bus driver transport; do
+    mkdir -p "$source/$dir"
+    cp "$dir"/*.c "$dir"/*.h "$source/$dir/"
+done
 find "$source" -type f \( -name dkms.conf -o -name '*.c' \) -exec sed -i "s/#VERSION#/$version/" {} +
 
 # The MAKE line in dkms.conf is required for kernels built using clang.

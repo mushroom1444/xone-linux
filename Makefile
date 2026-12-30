@@ -2,6 +2,8 @@ KVERSION := $(shell uname -r)
 KDIR := /lib/modules/${KVERSION}/build
 MAKEFLAGS+="-j $(shell nproc)"
 
+.PHONY: install install-debug remove
+
 default: clean
 	$(MAKE) -C $(KDIR) M=$$PWD
 
@@ -22,13 +24,13 @@ test:
 		$(MAKE) load
 	$(MAKE) clean
 
-remove: clean
+remove:
 	./uninstall.sh
 
-install: clean
+install:
 	./install.sh
 	./install/firmware.sh --skip-disclaimer
 
-install-debug: clean
+install-debug:
 	./install.sh --debug
 	./install/firmware.sh --skip-disclaimer
