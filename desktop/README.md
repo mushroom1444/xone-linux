@@ -34,11 +34,13 @@ Manual selection skips the survey. Choose a permitted local channel from 1, 6, 1
 
 Sign out and back in after installation. Choose the Xbox headset in **Settings → Sound** and select Stereo, Virtual 5.1 or Virtual 7.1. PipeWire renders surround to two earcups using binaural filters. This does not activate Dolby Atmos. If audio generation fails, existing audio files stay in place.
 
-Both surround profiles apply +6 dB after binaural mixing. A stereo-linked sample peak limiter caps the filter output at −1 dBFS with no lookahead. Both ears receive the same gain reduction. Loud peaks may sound less dynamic. Downstream volume boosts can still clip. Start with a low listening volume. Stereo is unchanged.
+### Tone and peak control
 
-Run `bash tests/surround.sh` from the repository root to verify gain and peak levels with a private PipeWire server and a virtual sink.
+Both surround profiles keep the original virtual speaker positions and binaural filters. A matching EQ on each ear lifts bass (+4.5 dB low shelf at 185 Hz), reduces low-mid buildup (−1.2 dB at 480 Hz) and softens high treble (−1.5 dB high shelf at 11 kHz). These settings compensate for some of the bass roll-off in the software filters. They are not a measurement of the headset itself. Stereo is unchanged.
 
-Enable **Xbox Wireless** in GNOME Extensions if needed. The tile and top-right Wi-Fi dropdown provide shortcuts independently of the Settings overlay.
+After EQ, the existing +6 dB boost feeds a stereo-linked limiter with a −1 dBFS sample ceiling. The detector holds peaks for about 11 ms at 48 kHz and smooths the return to normal gain. Both ears receive the same reduction. The detector adds no lookahead delay to the audio path. Downstream volume boosts can still clip. Start at a low volume.
+
+Run `bash tests/surround.sh` from the repository root to check the EQ, relative level and phase between ears for each input channel, sustained overload distortion, gain recovery and peak limits in an isolated PipeWire session. To check your own directional accuracy, repeat the same listening test at a matched volume.
 
 ## Repair or remove the overlay
 
