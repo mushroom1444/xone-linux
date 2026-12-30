@@ -1,6 +1,8 @@
 # Xbox Wireless desktop integration
 
 This branch adds an optional initial radio channel to xone. The firmware retains its fallback list. Use channel 0 for automatic selection. The supported choices are 1, 6, 11, 36, 40, 44, 48, 149, 153, 157, 161 and 165. Use a channel permitted in your region. Check the installed driver with `modinfo -p xone_dongle`. The app updates the initial channel across boots only when an administrator has created /etc/modprobe.d/90-xbox-initial-channel.conf for that option.
+Auto (channel 0) adds about two seconds at adapter initialization. It samples each channel for 130 ms and chooses the lowest fraction of busy airtime, breaking ties by calibrated transmit power. With fewer than two usable readings it falls back to power alone. Manual selection skips the survey. This estimates local radio activity at the adapter and cannot guarantee clean audio at the headset. The driver does not periodically rescan during playback. Check the startup result with `journalctl -k -b -g "Auto survey"`.
+
 
 The driver change is already in transport/mt76.c. Do not apply a second DKMS channel patch. An existing installation that uses a DKMS patch can stay in place without installing this fork.
 

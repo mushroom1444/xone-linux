@@ -4,6 +4,7 @@
  */
 
 #include <linux/moduleparam.h>
+#include <linux/ktime.h>
 #include <linux/slab.h>
 #include <linux/bitfield.h>
 #include <linux/delay.h>
@@ -12,6 +13,7 @@
 #include <linux/ieee80211.h>
 
 #include "mt76.h"
+#include "channel_survey.h"
 
 /* bulk transfer timeout in ms */
 #define XONE_MT_USB_TIMEOUT 1000
@@ -74,7 +76,7 @@ static char override_mac[ETH_ALEN] = { 0 };
 module_param_array(override_mac, byte, NULL, 0444);
 MODULE_PARM_DESC(override_mac, "Override MAC address (6 bytes), helps deconflict counterfeit adapters");
 
-static u32 xone_mt76_read_register(struct xone_mt76 *mt, u32 addr)
+static int xone_mt76_read_checked(struct xone_mt76 *mt, u32 addr, u32 *value)
 {
 	u8 req = MT_VEND_MULTI_READ;
 	int ret;
@@ -89,15 +91,21 @@ static u32 xone_mt76_read_register(struct xone_mt76 *mt, u32 addr)
 			      &mt->control_data, sizeof(mt->control_data),
 			      XONE_MT_USB_TIMEOUT);
 	if (ret != sizeof(mt->control_data))
-		ret = -EREMOTEIO;
+		return ret < 0 ? ret : -EREMOTEIO;
 
-	if (ret < 0) {
+	*value = le32_to_cpu(mt->control_data);
+	return 0;
+}
+
+static u32 xone_mt76_read_register(struct xone_mt76 *mt, u32 addr)
+{
+	u32 value = 0;
+	int err = xone_mt76_read_checked(mt, addr, &value);
+
+	if (err)
 		dev_err(mt->dev, "%s: control message failed: %d\n",
-			__func__, ret);
-		return 0;
-	}
-
-	return le32_to_cpu(mt->control_data);
+			__func__, err);
+	return value;
 }
 
 static void xone_mt76_write_register(struct xone_mt76 *mt, u32 addr, u32 val)
@@ -625,19 +633,54 @@ static int xone_mt76_get_channel_power(struct xone_mt76 *mt,
 	return 0;
 }
 
+/* MT_CH_TIME_CFG is set to 0x015f during radio setup, enabling the
+ * read-and-clear counters. Discard airtime from the previous channel,
+ * then listen for longer than a common 100 TU beacon interval.
+ */
+static int xone_mt76_survey(struct xone_mt76 *mt)
+{
+	u32 busy, idle;
+	ktime_t start;
+	s64 elapsed;
+
+	usleep_range(20000, 25000);
+	if (xone_mt76_read_checked(mt, MT_CH_BUSY, &busy) ||
+	    xone_mt76_read_checked(mt, MT_CH_IDLE, &idle))
+		return -1;
+
+	start = ktime_get();
+	msleep(130);
+	if (xone_mt76_read_checked(mt, MT_CH_BUSY, &busy) ||
+	    xone_mt76_read_checked(mt, MT_CH_IDLE, &idle))
+		return -1;
+
+	elapsed = ktime_us_delta(ktime_get(), start);
+	if (elapsed > 500000)
+		return -1;
+	return xone_busy_score(busy, idle, elapsed);
+}
+
 static int xone_mt76_evaluate_channels(struct xone_mt76 *mt)
 {
-	struct xone_mt76_channel *chan;
-	int i, err, pow = 0;
+	struct xone_mt76_channel *chan, *manual = NULL, *best = NULL;
+	int i, err, score, best_score = -1, valid = 0;
 
 	mt->channel = NULL;
-
 	memcpy(mt->channels, xone_mt76_channels, sizeof(xone_mt76_channels));
+	if (preferred_channel) {
+		for (i = 0; i < XONE_MT_NUM_CHANNELS; i++) {
+			if (mt->channels[i].index == preferred_channel) {
+				manual = &mt->channels[i];
+				break;
+			}
+		}
+		if (!manual)
+			dev_warn(mt->dev, "Unsupported channel %u, using auto\n",
+				 preferred_channel);
+	}
 
 	for (i = 0; i < XONE_MT_NUM_CHANNELS; i++) {
 		chan = &mt->channels[i];
-
-		/* original driver increases power for channels 0x24 to 0x30 */
 		err = xone_mt76_get_channel_power(mt, chan);
 		if (err)
 			return err;
@@ -646,33 +689,40 @@ static int xone_mt76_evaluate_channels(struct xone_mt76 *mt)
 		if (err)
 			return err;
 
-		/* pick the highest power channel seen first */
-		/* the last channel might not be the best one */
-		if (chan->power > pow) {
+		/* Preserve the original fallback, including all-zero power. */
+		if (chan->power && (!mt->channel || chan->power > mt->channel->power))
 			mt->channel = chan;
-			pow = chan->power;
-		}
+		if (manual)
+			continue;
 
-		dev_dbg(mt->dev, "%s: channel=%u, power=%u\n", __func__,
-			chan->index, chan->power);
+		score = xone_mt76_survey(mt);
+		dev_dbg(mt->dev, "Survey channel=%u power=%u busy_per_mille=%d\n",
+			chan->index, chan->power, score);
+		if (score < 0)
+			continue;
+		valid++;
+		if (xone_prefer_channel(score, chan->power, best_score,
+					best ? best->power : 0)) {
+			best = chan;
+			best_score = score;
+		}
 	}
 
-	if (mt->channel == NULL)
-		mt->channel = chan;
-
-	/* Preserve calibration and firmware fallback candidates. */
-	if (preferred_channel) {
-		for (i = 0; i < XONE_MT_NUM_CHANNELS; i++) {
-			if (mt->channels[i].index == preferred_channel) {
-				mt->channel = &mt->channels[i];
-				break;
-			}
-		}
-		if (i == XONE_MT_NUM_CHANNELS)
-			dev_warn(mt->dev, "Unsupported channel %u, using auto\n",
-				 preferred_channel);
+	if (manual) {
+		mt->channel = manual;
+	} else if (valid >= 2) {
+		mt->channel = best;
+		dev_info(mt->dev,
+			 "Auto survey: channel %u, busy %d.%d%%, %d/%d valid\n",
+			 best->index, best_score / 10, best_score % 10, valid,
+			 XONE_MT_NUM_CHANNELS);
+	} else {
+		if (!mt->channel)
+			mt->channel = &mt->channels[XONE_MT_NUM_CHANNELS - 1];
+		dev_warn(mt->dev,
+			 "Auto survey: %d valid, power fallback to channel %u\n",
+			 valid, mt->channel->index);
 	}
-
 	return 0;
 }
 
@@ -684,11 +734,11 @@ static int xone_mt76_init_channels(struct xone_mt76 *mt)
 	xone_mt76_write_register(mt, MT_RX_FILTR_CFG, 0x014f13);
 
 	err = xone_mt76_evaluate_channels(mt);
-	if (err)
-		return err;
 
 	/* disable promiscuous mode */
 	xone_mt76_write_register(mt, MT_RX_FILTR_CFG, 0x017f17);
+	if (err)
+		return err;
 
 	dev_dbg(mt->dev, "%s: channel=%u\n", __func__, mt->channel->index);
 
