@@ -74,3 +74,16 @@ else
 fi
 
 echo -e "\nxone installation finished\n"
+
+# Never run desktop generation as root or install into root's home.
+if [[ ${XONE_DESKTOP:-1} != 0 && -n ${SUDO_USER:-} && ${SUDO_USER} != root &&
+      -x /usr/bin/gnome-control-center ]]; then
+    channel_file=/etc/modprobe.d/90-xbox-initial-channel.conf
+    if [[ ! -e $channel_file && ! -L $channel_file ]] &&
+       ! modprobe -c | grep -E '^options xone[_-]dongle .*channel=' >/dev/null; then
+        printf 'options xone_dongle channel=0\n' > "$channel_file"
+    fi
+    if ! sudo -H -u "$SUDO_USER" -- /usr/bin/python3 -B desktop/install.py; then
+        echo 'Driver installed, desktop setup incomplete. Retry as your user with python3 -B desktop/install.py' >&2
+    fi
+fi

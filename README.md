@@ -1,18 +1,23 @@
-**Xbox Wireless Linux fork** — [Channel selection and GNOME desktop integration](desktop/README.md)
+# xone-linux · Xbox Wireless for Linux
 
 <p align="center">
     <img src="logo.svg" alt="Logo" width="200">
 </p>
 
 <p align="center">
-    <a href="https://github.com/dlundqvist/xone/releases/latest"><img src="https://img.shields.io/github/v/release/dlundqvist/xone?logo=github" alt="Release Badge"></a>
     <a href="https://discord.gg/T3dSC3ReuS"><img src="https://img.shields.io/discord/733964971842732042?label=discord&logo=discord" alt="Discord Badge"></a>
 </p>
 
 `xone` is a Linux kernel driver for Xbox One and Xbox Series X|S accessories. It serves as a modern replacement for
 `xpad`, aiming to be compatible with Microsoft's *Game Input Protocol* (GIP).
 
-**NOTE**: This is a fork, please support the upstream project.
+This fork builds on [dlundqvist/xone](https://github.com/dlundqvist/xone) and [medusalix/xone](https://github.com/medusalix/xone). Use the **xbox-wireless** branch for these additions.
+
+- **Automatic channel selection** samples all 12 supported channels at startup and chooses the least busy valid channel. Manual selection is also available.
+- **Settings → Wi-Fi** shows Xbox device status, pairing and channel controls on the tested Fedora GNOME build.
+- **Settings → Sound** offers stereo and virtual 5.1 or 7.1 for the supported headset card. The GNOME Shell extension adds Quick Settings controls.
+
+[Install or update](#installation) · [GNOME compatibility, dependencies and removal](desktop/README.md)
 
 ## Compatibility
 
@@ -57,7 +62,9 @@ Always update your Xbox devices to the latest firmware version!
 - [x] Xbox One Chatpad
 - [ ] Third party racing wheels (Thrustmaster, Logitech, etc.)
 
-## Releases
+## Distribution packages
+
+Distribution packages may omit this fork’s changes. Follow the source installation below for Xbox Wireless desktop integration.
 
 [![Packaging status](https://repology.org/badge/vertical-allrepos/xone.svg)](https://repology.org/project/xone/versions)
 
@@ -66,12 +73,14 @@ Any issues regarding the packaging should be reported to the respective maintain
 
 ## Building and testing
 
+For a normal installation, skip to [Installation](#installation).
+
 ### Prerequisites
 
 - Linux 6.5+
 - Linux headers
 
-### Automagically
+### Test build
 Build the driver with debug flags, load modules, cleanup working directory
 ```shell
 sudo make test
@@ -111,50 +120,36 @@ make clean
 - bsdtar (for firmware extraction)
 - For SecureBoot-enabled systems see [SecureBoot dkms guide](https://github.com/dell/dkms#secure-boot)
 
-### Guide
+### Install this fork
 
-1. Unplug your Xbox devices.
+Unplug your Xbox devices first. For GNOME, check the [desktop dependencies](desktop/README.md) before installation. Run these commands from your regular desktop account. The firmware download is subject to [Microsoft’s terms](https://www.microsoft.com/en-us/legal/terms-of-use).
 
-2. Clone the repository:
-
-```
-git clone https://github.com/dlundqvist/xone
-```
-
-3. Install `xone`:
-
-```
-cd xone
+```bash
+git clone --branch xbox-wireless https://github.com/mushroom1444/xone-linux.git
+cd xone-linux
 sudo make install
 ```
 
-**NOTE:** You can use the `install-debug` target instead to enable debug logging.
+This installs the DKMS driver and downloads adapter firmware. On GNOME it also runs desktop setup as the user who invoked sudo. Watch for desktop warnings even if the driver succeeds. To skip desktop setup, run `sudo make XONE_DESKTOP=0 install` instead.
 
-4. Download the firmware for the wireless dongle (optional, makefile automatically installs firmware):
+Reconnect the adapter, sign out and back in, then open **Settings** from Activities. Select **Wi-Fi** to see the Xbox section. For the optional Quick Settings tile, enable **Xbox Wireless** in Extensions if needed.
 
-```
-sudo install/firmware.sh
-```
-> [!NOTE]
-> The `--skip-disclaimer` flag might be useful for scripting purposes.
+### Updating or reinstalling
 
-> [!TIP]
-> The `xone-dongle.fw_override=0x0000` module paramter can be used to load a different firmware file than the one selected automatically by the driver. The value is the USB PID contained in the fw file eg. `xone_dongle_02fe.bin`
+From your existing checkout on `xbox-wireless`, unplug the adapter and run
 
-5. Plug in your Xbox devices.
-
-### Updating
-
-Just run the install script again after pulling the newset changes from the repository.
-
-```
-git pull
+```bash
+git pull --ff-only
 sudo make install
 ```
 
-Reboot is highly suggested
+Reconnect your devices and reboot to load the updated modules. Existing channel preferences are retained. DKMS rebuilds for compatible new kernels. Installing from source does not create a GitHub update timer.
+
+If only the desktop controls need refreshing, run `python3 -B desktop/install.py` without sudo. For debug builds use `sudo make install-debug`.
 
 ### Steam Deck/SteamOS
+
+The following upstream installer uses a different repository and omits this fork’s desktop integration.
 #### Automatic install
 First, let's set a password
 ```bash

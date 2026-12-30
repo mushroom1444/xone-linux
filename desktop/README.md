@@ -1,23 +1,49 @@
-# Xbox Wireless desktop integration
+# Xbox Wireless in GNOME
 
-This branch adds an optional initial radio channel to xone. The firmware retains its fallback list. Use channel 0 for automatic selection. The supported choices are 1, 6, 11, 36, 40, 44, 48, 149, 153, 157, 161 and 165. Use a channel permitted in your region. Check the installed driver with `modinfo -p xone_dongle`. The app updates the initial channel across boots only when an administrator has created /etc/modprobe.d/90-xbox-initial-channel.conf for that option.
-Auto (channel 0) adds about two seconds at adapter initialization. It samples each channel for 130 ms and chooses the lowest fraction of busy airtime, breaking ties by calibrated transmit power. With fewer than two usable readings it falls back to power alone. Manual selection skips the survey. This estimates local radio activity at the adapter and cannot guarantee clean audio at the headset. The driver does not periodically rescan during playback. Check the startup result with `journalctl -k -b -g "Auto survey"`.
+Run [the standard installer](../README.md#installation) from your desktop account. It installs the desktop files for the user who ran sudo. No standalone Xbox application is required. A root-only install skips desktop setup.
 
+## Compatibility and dependencies
 
-The driver change is already in transport/mt76.c. Do not apply a second DKMS channel patch. An existing installation that uses a DKMS patch can stay in place without installing this fork.
+The tested setup uses Fedora 45, GNOME 51, PipeWire 1.6, WirePlumber 0.5.19 and adapter `045e:02e6`. Use the default GNOME data and configuration directories.
 
-## Desktop files
+- The Wi-Fi controls require GNOME Control Center, Python 3 with PyGObject, binutils (`readelf`), desktop-file-utils and GNOME Terminal.
+- The sound profiles need NumPy, OpenAL Soft’s 48 kHz `Default HRTF.mhr`, PipeWire’s HeSuVi 7.1 filter template and WirePlumber. Quick Settings audio switching uses `pactl`.
+- Check `pactl list short cards` for `alsa_card.usb-MediaTek_Inc._XBOX_ACC_000000000-00`. Other card IDs require adapting the audio rules and controls.
 
-Tested with Fedora 45, GNOME 51, PipeWire 1.6, WirePlumber 0.5.19 and the MediaTek Xbox adapter 045e:02e6. Check the card name with `pactl list short cards`. The rules target alsa_card.usb-MediaTek_Inc._XBOX_ACC_000000000-00. Other card identifiers require adapting the rules and controls.
+## Settings → Wi-Fi
 
-Run `bash desktop/prepare.sh /tmp/xbox-stage` from the repository with an empty staging directory. Run as the intended desktop user. The generator needs Python 3, NumPy, OpenAL Soft's 48 kHz Default HRTF.mhr, the PipeWire 7.1 HeSuVi template, espeak-ng and FFmpeg. It generates binaural filters and an eight-channel test track locally. No firmware or recordings are bundled.
+Connect the adapter, close all Settings windows and launch **Settings** from Activities. The per-user launchers load a temporary Wi-Fi page overlay into GNOME Control Center. Opening Settings directly from a terminal or another launcher can bypass it. Existing unrelated launcher overrides are preserved.
 
-Review the staged .config and .local trees before copying those two trees into your home directory. Back up files with matching names. The two intermediate filter templates at the staging root are build inputs only. Disable older standalone surround services before switching. Reload the user WirePlumber service, then select the Xbox output and its configuration in GNOME Sound. Sign out and back in to discover the extension and enable xbox-wireless@local in Extensions. The companion app uses GTK 4, libadwaita, PyGObject, pactl, pw-play and GNOME Terminal. Pairing and channel changes require administrator authentication.
+The Xbox section shows connected device count, headset battery when reported, **Initial Channel** and **Pair New Device**. Reopen Settings to refresh the snapshot. Pairing and channel changes request administrator authentication in Terminal. Changing channels briefly disconnects Xbox devices.
 
-To revert the audio integration, move ~/.config/wireplumber/wireplumber.conf.d/90-xbox.conf out of that directory and restart the user WirePlumber service. Disable the extension separately. This does not change the kernel driver.
+The overlay checks the exact tested Control Center binary. A Fedora update that changes it disables the overlay until the new build is checked. Regular Settings remains available. No Fedora package files are replaced.
 
-## GNOME 51 Quick Settings
+## Automatic channel selection
 
-Open the Wi-Fi dropdown in the top-right menu. When the Xbox adapter is present, an Xbox Wireless Adapter section appears below All Networks. It shows the connected device count, headset battery when reported, and initial channel. Select the channel or settings row to open the companion app. Pairing uses the Xbox adapter and prompts in Terminal.
+Channel `0` means Automatic. At adapter initialization the driver samples each channel for 130 ms, adding about two seconds. It ranks valid samples by busy airtime and breaks ties by calibrated transmit power. With fewer than two valid readings it falls back to power. The firmware retains its own fallback list.
 
-The standalone Xbox tile remains available independently of Wi-Fi. The Wi-Fi shortcut uses a private GNOME Shell interface and may need updating on other Shell versions. Sign out and back in after installing an updated extension to load the new JavaScript.
+This estimates activity at the adapter. It cannot measure audible headset noise or guarantee an interference-free connection. The driver does not periodically rescan during playback. Check the startup result with
+
+```bash
+journalctl -k -b -g 'Auto survey'
+```
+
+Manual selection skips the survey. Choose a permitted local channel from 1, 6, 11, 36, 40, 44, 48, 149, 153, 157, 161 or 165. Changes persist when `/etc/modprobe.d/90-xbox-initial-channel.conf` exists. The installer preserves existing overrides.
+
+## Sound and Quick Settings
+
+Sign out and back in after installation. Choose the Xbox headset in **Settings → Sound** and select Stereo, Virtual 5.1 or Virtual 7.1. PipeWire renders surround to two earcups using binaural filters. This does not activate Dolby Atmos. If audio generation fails, existing audio files stay in place.
+
+Enable **Xbox Wireless** in GNOME Extensions if needed. The tile and top-right Wi-Fi dropdown provide shortcuts independently of the Settings overlay.
+
+## Repair or remove the overlay
+
+From the repository root, run `python3 -B desktop/install.py` as your normal user to reinstall desktop files without rebuilding the driver. Changed files are backed up under `~/.local/state/xone-desktop/backups/`.
+
+To remove only the overlay, close Settings and run
+
+```bash
+python3 -B desktop/install.py --remove-overlay
+```
+
+Reopen Settings from Activities. A full reinstall restores the overlay on supported builds. Disable the Shell extension separately in Extensions. To disable the audio profiles, move `~/.config/wireplumber/wireplumber.conf.d/90-xbox.conf` out of that directory and sign out and back in. Driver removal alone leaves user preferences intact.

@@ -24,14 +24,29 @@ export default class XboxWireless extends Extension {
         this.rows = modes.map(([label],i) =>
             t.menu.addAction(label, () => this.run(['/usr/bin/python3',GLib.get_user_data_dir()+'/xbox-wireless/mode.py',String(i)])));
         t.menu.addMenuItem(new Popup.PopupSeparatorMenuItem());
-        const settings = () => this.run(['/usr/bin/gtk4-launch', 'local.XboxWireless']);
-        this.channel = t.menu.addAction('Channel settings…', settings);
+        const sound = () => this.run(['/usr/bin/gnome-control-center', 'sound']);
+        const channelMenu = parent => {
+            const item = new Popup.PopupSubMenuMenuItem('Initial channel');
+            parent.addMenuItem(item);
+            item.choices = [];
+            for (const n of [0,1,6,11,36,40,44,48,149,153,157,161,165]) {
+                const label = n ? n+'  ·  '+(n < 14 ? '2.4 GHz' : '5 GHz') : 'Automatic';
+                const row = item.menu.addAction(label, () => {
+                    if (this.port && this.initial !== n)
+                        this.run(['/usr/bin/gnome-terminal','--','/usr/bin/bash',
+                            GLib.get_user_data_dir()+'/xbox-wireless/radio.sh', String(n)]);
+                });
+                item.choices.push([n,row]);
+            }
+            return item;
+        };
+        this.channel = channelMenu(t.menu);
         const pair = () => {
             if (this.port)
                 this.run(['/usr/bin/gnome-terminal','--','/usr/bin/bash',this.path+'/pair.sh',this.port]);
         };
         this.pair = t.menu.addAction('Pair new device…', pair);
-        t.menu.addAction('Xbox sound and adapter settings', settings);
+        t.menu.addAction('Sound Settings', sound);
         this.indicator.quickSettingsItems.push(t);
         const quick = Main.panel.statusArea.quickSettings;
         quick.addExternalIndicator(this.indicator);
@@ -63,9 +78,9 @@ export default class XboxWireless extends Extension {
             section.addMenuItem(new Popup.PopupSeparatorMenuItem('Xbox Wireless Adapter'));
             this.wifiInfo = new Popup.PopupMenuItem('Checking adapter…', {reactive: false});
             section.addMenuItem(this.wifiInfo);
-            this.wifiChannel = section.addAction('Channel settings…', settings);
+            this.wifiChannel = channelMenu(section);
             this.wifiPair = section.addAction('Pair new device…', pair);
-            section.addAction('Xbox adapter settings…', settings);
+            section.addAction('Sound Settings', sound);
             menu.addMenuItem(section);
             this.wifiSection = section;
             this.wifiMenu = menu;
@@ -103,6 +118,11 @@ export default class XboxWireless extends Extension {
             try {
                 const s = JSON.parse(obj.communicate_utf8_finish(res)[1]);
                 this.port = s.port;
+                this.initial = Number(s.channel) || 0;
+                for (const item of [this.channel,this.wifiChannel]) {
+                    for (const [n,row] of item?.choices ?? [])
+                        row.setOrnament(this.initial === n ? Popup.Ornament.DOT : Popup.Ornament.NONE);
+                }
                 this.info.label.text = s.port ? [s.clients, s.battery && 'Battery '+s.battery.toLowerCase()].filter(Boolean).join('   ·   ') || 'Adapter connected' : 'Adapter disconnected';
                 this.pair.setSensitive(Boolean(s.port) && !s.pairing);
                 this.pair.label.text = s.pairing ? 'Pairing…' : 'Pair new device…';

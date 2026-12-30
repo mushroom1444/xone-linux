@@ -3,5 +3,5 @@
  "name":"Xbox Wireless",
  "description":"Xbox headset sound modes and Wi-Fi menu shortcuts for adapter status, pairing and channel settings.",
  "shell-version":["51"],
- "version":2
+ "version":3
 }
