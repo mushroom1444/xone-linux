@@ -1,3 +1,4 @@
+from limiter import add_limiter
 import numpy as np,wave
 from pathlib import Path
 b=Path('/usr/share/openal/hrtf/Default HRTF.mhr').read_bytes()
@@ -24,6 +25,7 @@ with wave.open('xbox71.wav','wb') as w:
 base=Path('/usr/share/pipewire/filter-chain.conf').read_text()
 cfg=Path('/usr/share/pipewire/filter-chain/sink-virtual-surround-7.1-hesuvi.conf').read_text()
 cfg=cfg[cfg.index('    { name = libpipewire-module-filter-chain'):cfg.rindex(']')]
+cfg=add_limiter(cfg)
 cfg=cfg.replace('flags = [ nofail ]','').replace('Virtual Surround Sink','Xbox Headset Virtual 7.1').replace('hrir_hesuvi/hrir.wav',str(Path.home()/'.config/pipewire/xbox71.wav')).replace('effect_input.virtual-surround-7.1-hesuvi','xbox71').replace('effect_output.virtual-surround-7.1-hesuvi','xbox71.output').replace('node.passive   = true','''node.passive = true
                 target.object = "alsa_output.usb-MediaTek_Inc._XBOX_ACC_000000000-00.stereo-fallback"
                 node.dont-fallback = true

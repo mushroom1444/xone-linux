@@ -8,7 +8,7 @@ mkdir -p "$out"
 cd "$out"
 app=.local/share/xbox-wireless
 mkdir -p .config/{pipewire,wireplumber/wireplumber.conf.d} .local/share/{wireplumber/scripts,applications,gnome-shell/extensions/xbox-wireless@local} "$app"
-if python3 "$src/build.py" && python3 "$src/native/generate.py"; then
+if python3 -B "$src/build.py" && python3 "$src/native/generate.py"; then
     mv xbox71.wav .config/pipewire/
     mv 90-xbox.conf .config/wireplumber/wireplumber.conf.d/
     mv xbox-surround.lua .local/share/wireplumber/scripts/
