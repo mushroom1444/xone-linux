@@ -8,7 +8,7 @@ The tested setup uses Fedora 45, GNOME 51, PipeWire 1.6, WirePlumber 0.5.19 and 
 
 - The Wi-Fi controls require GNOME Control Center, Python 3 with PyGObject, binutils (`readelf`), desktop-file-utils and GNOME Terminal.
 - The sound profiles need NumPy, OpenAL Soft’s 48 kHz `Default HRTF.mhr`, PipeWire’s HeSuVi 7.1 filter template and WirePlumber. Quick Settings audio switching uses `pactl`.
-- Check `pactl list short cards` for `alsa_card.usb-MediaTek_Inc._XBOX_ACC_000000000-00`. Other card IDs require adapting the audio rules and controls.
+- Check `pactl list short cards` for `alsa_card.usb-MediaTek_Inc._XBOX_ACC_000000000-00`. USB cable mode also recognizes Microsoft 045e:0b32 with the ALSA name Microsoft Xbox Headset, independent of serial number. Select Xbox Headset (USB Cable) in Sound and choose a stereo or virtual surround profile with Mono Input. Wired and wireless profiles are stored separately.
 
 ## Settings → Wi-Fi
 

@@ -12,14 +12,19 @@ def available():
  return set(row.split()[1] for row in pactl('list','short','sinks').splitlines())
 def select(i):
  profile=['stereo-fallback','xbox51','xbox71'][i]
- target=targets[i]
+ sinks=available()
+ usb_targets=['alsa_output.xboxusb.stereo-fallback','xbox51usb','xbox71usb']
+ usb='alsa_card.xboxusb' in pactl('list','short','cards').split() and (
+     not sinks.intersection(targets) or pactl('get-default-sink') in usb_targets)
+ device='alsa_card.xboxusb' if usb else card
+ target=(usb_targets if usb else targets)[i]
  if target not in available():
-  pactl('set-card-profile',card,'output:'+profile+'+input:mono-fallback')
+  pactl('set-card-profile',device,'output:'+profile+'+input:mono-fallback')
   for _ in range(40):
    if target in available():break
    time.sleep(.075)
   else:
-   pactl('set-card-profile',card,'output:stereo-fallback+input:mono-fallback')
+   pactl('set-card-profile',device,'output:stereo-fallback+input:mono-fallback')
    raise RuntimeError('Surround unavailable. Restoring stereo.')
  pactl('set-default-sink',target)
 if __name__=='__main__':

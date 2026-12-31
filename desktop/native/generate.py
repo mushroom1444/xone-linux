@@ -11,12 +11,30 @@ rules=f'''monitor.alsa.rules = [
    }} }}
  }}
 '''
+rules+=f''' {{ matches = [ {{ device.vendor.id = "0x045e" device.product.id = "0x0b32" api.alsa.card.name = "Microsoft Xbox Headset" }} ]
+   actions = {{ update-props = {{
+       device.name = "alsa_card.xboxusb"
+       device.profile-set = "{Path.home()}/.config/wireplumber/xbox.conf"
+       device.description = "Xbox Headset (USB Cable)"
+       device.icon-name = "audio-headset"
+       api.alsa.use-ucm = false
+   }} }}
+ }}
+'''
 lua='local graphs = {}\n'
 for mode in ['xbox51','xbox71']:
  rules+=f''' {{ matches = [ {{ node.name = "{prefix}{mode}" }} ]
    actions = {{ update-props = {{
       media.class = "Audio/Sink/Internal"
       node.name = "{mode}.hardware"
+      priority.session = 1
+   }} }}
+ }}
+'''
+ rules+=f''' {{ matches = [ {{ node.name = "alsa_output.xboxusb.{mode}" }} ]
+   actions = {{ update-props = {{
+      media.class = "Audio/Sink/Internal"
+      node.name = "{mode}usb.hardware"
       priority.session = 1
    }} }}
  }}
@@ -33,6 +51,8 @@ for mode in ['xbox51','xbox71']:
                 device.profile.name = "'''+mode+'''"''').replace('playback.props = {','''playback.props = {
                 media.class = "Stream/Output/Audio/Internal"''')
  lua+='graphs["'+mode+'.hardware"] = [==['+args+']==]\n'
+ usb=args.replace(mode,mode+'usb').replace(mode+'usb.wav',mode+'.wav').replace('Xbox Headset Virtual','Xbox Headset (USB Cable) Virtual')
+ lua+='graphs["'+mode+'usb.hardware"] = [==['+usb+']==]\n'
 rules+=''' ]
 wireplumber.components = [
  { name = xbox-surround.lua, type = script/lua, provides = custom.xbox-surround }

@@ -101,12 +101,17 @@ export default class XboxWireless extends Extension {
     audio() {
         const sinks = this.mixer.get_sinks().map(s => s.get_name());
         const current = this.mixer.get_default_sink()?.get_name();
-        const connected = modes.some(m => sinks.includes(m[1]));
+        const usb = ['alsa_output.xboxusb.stereo-fallback', 'xbox51usb', 'xbox71usb'];
+        const wired = usb.includes(current) || (usb.some(n => sinks.includes(n)) &&
+            !modes.some(m => sinks.includes(m[1])));
+        const names = wired ? usb : modes.map(m => m[1]);
+        const connected = names.some(n => sinks.includes(n));
+        this.tile.title = wired ? 'Xbox USB' : 'Xbox Wireless';
         this.tile.checked = connected;
-        this.tile.subtitle = connected ? modes.find(m => m[1] === current)?.[0] ?? 'Connected' : 'Headset offline';
+        this.tile.subtitle = connected ? modes[names.indexOf(current)]?.[0] ?? 'Connected' : 'Headset offline';
         this.rows.forEach((row,i) => {
             row.setSensitive(connected);
-            row.setOrnament(current === modes[i][1] ? Popup.Ornament.DOT : Popup.Ornament.NONE);
+            row.setOrnament(current === names[i] ? Popup.Ornament.DOT : Popup.Ornament.NONE);
         });
     }
     refresh() {
